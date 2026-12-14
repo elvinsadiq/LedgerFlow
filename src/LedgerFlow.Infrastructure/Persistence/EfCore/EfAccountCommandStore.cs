@@ -10,6 +10,27 @@ internal sealed class EfAccountCommandStore(LedgerDbContext dbContext) : IAccoun
     public Task<bool> ExistsByCodeAsync(string normalizedCode, CancellationToken cancellationToken) =>
         dbContext.Accounts.AsNoTracking().AnyAsync(x => x.Code == normalizedCode, cancellationToken);
 
+    public async Task<IReadOnlyDictionary<Guid, Account>> LockByIdsAsync(
+        IReadOnlyList<Guid> accountIds,
+        CancellationToken cancellationToken)
+    {
+        var accounts = new Dictionary<Guid, Account>(accountIds.Count);
+        foreach (var accountId in accountIds)
+        {
+            var matches = await dbContext.Accounts
+                .FromSqlInterpolated(
+                    $"SELECT id, code, name, category, currency, balance_minor, status, created_at, xmin FROM accounts WHERE id = {accountId} FOR UPDATE")
+                .ToListAsync(cancellationToken);
+
+            if (matches.Count == 1)
+            {
+                accounts[accountId] = matches[0];
+            }
+        }
+
+        return accounts;
+    }
+
     public async Task AddAsync(Account account, CancellationToken cancellationToken)
     {
         dbContext.Accounts.Add(account);

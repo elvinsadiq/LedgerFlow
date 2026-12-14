@@ -1,4 +1,6 @@
 using LedgerFlow.Core.Accounts;
+using LedgerFlow.Core.Common;
+using LedgerFlow.Core.Entries;
 using LedgerFlow.Infrastructure.Configuration;
 using LedgerFlow.Infrastructure.Persistence;
 using LedgerFlow.Infrastructure.Persistence.EfCore;
@@ -37,8 +39,11 @@ public static class DependencyInjection
                 npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history"));
         });
 
+        services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IAccountCommandStore, EfAccountCommandStore>();
+        services.AddScoped<IJournalCommandStore, EfJournalCommandStore>();
         services.AddScoped<CreateAccountHandler>();
+        services.AddScoped<PostJournalEntryHandler>();
 
         return services;
     }

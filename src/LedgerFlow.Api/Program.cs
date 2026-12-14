@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using LedgerFlow.Api.Concurrency;
 using LedgerFlow.Api.Endpoints;
 using LedgerFlow.Infrastructure;
 using LedgerFlow.Infrastructure.Configuration;
@@ -20,6 +21,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 
 builder.Services.AddProblemDetails();
+builder.Services.AddSingleton<WriteConcurrencyGate>();
 builder.Services.AddLedgerInfrastructure(builder.Configuration);
 
 var app = builder.Build();
@@ -37,6 +39,7 @@ if (postgresOptions.AutoMigrateOnStartup)
 
 app.MapHealthEndpoints();
 app.MapAccountEndpoints();
+app.MapEntryEndpoints();
 
 await app.RunAsync();
 

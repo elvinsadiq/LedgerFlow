@@ -1,4 +1,5 @@
 using LedgerFlow.Core.Common;
+using LedgerFlow.Core.Entries;
 
 namespace LedgerFlow.Core.Accounts;
 
@@ -104,6 +105,54 @@ public sealed class Account
 
         Status = AccountStatus.Frozen;
         return Result<bool>.Success(true);
+    }
+
+    public Result<long> ApplyLeg(EntryDirection direction, long amountMinor, string entryCurrency)
+    {
+        if (Status == AccountStatus.Frozen)
+        {
+            return Result<long>.Failure(new DomainError(
+                "account_frozen",
+                $"Account '{Code}' is frozen.",
+                ErrorKind.Frozen));
+        }
+
+        if (!string.Equals(Currency, entryCurrency, StringComparison.Ordinal))
+        {
+            return Result<long>.Failure(new DomainError(
+                "currency_mismatch",
+                $"Account '{Code}' currency '{Currency}' does not match entry currency '{entryCurrency}'.",
+                ErrorKind.Validation));
+        }
+
+        if (amountMinor <= 0)
+        {
+            return Result<long>.Failure(new DomainError(
+                "invalid_amount",
+                "Leg amount must be strictly positive.",
+                ErrorKind.Validation));
+        }
+
+        var delta = (IsDebitNormal == (direction == EntryDirection.Debit))
+            ? amountMinor
+            : -amountMinor;
+
+        try
+        {
+            checked
+            {
+                BalanceMinor += delta;
+            }
+        }
+        catch (OverflowException)
+        {
+            return Result<long>.Failure(new DomainError(
+                "balance_overflow",
+                $"Posting to account '{Code}' would overflow 64-bit minor-unit balance.",
+                ErrorKind.Validation));
+        }
+
+        return Result<long>.Success(BalanceMinor);
     }
 
     private static bool IsValidCode(string code)

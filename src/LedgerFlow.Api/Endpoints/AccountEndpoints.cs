@@ -1,3 +1,4 @@
+using LedgerFlow.Api.Concurrency;
 using LedgerFlow.Core.Accounts;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -10,6 +11,7 @@ internal static class AccountEndpoints
         var group = routes.MapGroup("/api/v1/accounts");
 
         group.MapPost("/", CreateAccountAsync)
+            .AddEndpointFilter<WriteConcurrencyEndpointFilter>()
             .WithName("CreateAccount");
 
         return routes;
