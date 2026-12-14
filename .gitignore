@@ -1,0 +1,13 @@
+[Bb]in/
+[Oo]bj/
+[Tt]est[Rr]esults/
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.log
+.env
+.env.*
+!.env.example
+artifacts/
