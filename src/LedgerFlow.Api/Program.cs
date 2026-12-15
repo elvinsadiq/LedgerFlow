@@ -40,6 +40,8 @@ if (postgresOptions.AutoMigrateOnStartup)
 app.MapHealthEndpoints();
 app.MapAccountEndpoints();
 app.MapEntryEndpoints();
+app.MapStatementEndpoints();
+app.MapReportEndpoints();
 
 await app.RunAsync();
 

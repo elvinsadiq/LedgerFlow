@@ -1,8 +1,11 @@
 using LedgerFlow.Core.Accounts;
 using LedgerFlow.Core.Common;
 using LedgerFlow.Core.Entries;
+using LedgerFlow.Core.Reports;
+using LedgerFlow.Core.Statements;
 using LedgerFlow.Infrastructure.Configuration;
 using LedgerFlow.Infrastructure.Persistence;
+using LedgerFlow.Infrastructure.Persistence.Dapper;
 using LedgerFlow.Infrastructure.Persistence.EfCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -44,6 +47,11 @@ public static class DependencyInjection
         services.AddScoped<IJournalCommandStore, EfJournalCommandStore>();
         services.AddScoped<CreateAccountHandler>();
         services.AddScoped<PostJournalEntryHandler>();
+
+        services.AddSingleton<IAccountStatementQueries, DapperAccountStatementQueries>();
+        services.AddSingleton<ILedgerReportQueries, DapperLedgerReportQueries>();
+        services.AddSingleton<GetAccountStatementHandler>();
+        services.AddSingleton<LedgerReportService>();
 
         return services;
     }
