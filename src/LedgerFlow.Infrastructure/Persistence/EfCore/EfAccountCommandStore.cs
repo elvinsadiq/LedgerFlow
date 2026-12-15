@@ -1,5 +1,6 @@
 using LedgerFlow.Core.Accounts;
 using LedgerFlow.Core.Common;
+using LedgerFlow.Core.Entries;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
@@ -14,21 +15,19 @@ internal sealed class EfAccountCommandStore(LedgerDbContext dbContext) : IAccoun
         IReadOnlyList<Guid> accountIds,
         CancellationToken cancellationToken)
     {
-        var accounts = new Dictionary<Guid, Account>(accountIds.Count);
-        foreach (var accountId in accountIds)
+        var orderedIds = AccountLockOrder.SortDistinct(accountIds);
+        if (orderedIds.Length == 0)
         {
-            var matches = await dbContext.Accounts
-                .FromSqlInterpolated(
-                    $"SELECT id, code, name, category, currency, balance_minor, status, created_at, xmin FROM accounts WHERE id = {accountId} FOR UPDATE")
-                .ToListAsync(cancellationToken);
-
-            if (matches.Count == 1)
-            {
-                accounts[accountId] = matches[0];
-            }
+            return new Dictionary<Guid, Account>();
         }
 
-        return accounts;
+        // Acquiring row locks in ascending UUID order prevents AB-BA deadlocks across opposite transfers.
+        var locked = await dbContext.Accounts
+            .FromSqlInterpolated(
+                $"SELECT id, code, name, category, currency, balance_minor, status, created_at, xmin FROM accounts WHERE id = ANY({orderedIds}) ORDER BY id FOR UPDATE")
+            .ToListAsync(cancellationToken);
+
+        return locked.ToDictionary(x => x.Id);
     }
 
     public async Task AddAsync(Account account, CancellationToken cancellationToken)

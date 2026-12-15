@@ -34,7 +34,7 @@ public sealed class PostJournalEntryHandler(
             return ResolveExisting(existing, draft.PayloadHash);
         }
 
-        var accountIds = draft.Lines.Select(x => x.AccountId).Distinct().ToArray();
+        var accountIds = AccountLockOrder.SortDistinct(draft.Lines.Select(x => x.AccountId));
 
         try
         {
