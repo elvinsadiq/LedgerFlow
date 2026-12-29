@@ -1,0 +1,12 @@
+.git
+.github
+.vs
+.vscode
+.idea
+**/bin
+**/obj
+tests
+artifacts
+*.md
+.env
+.env.*
