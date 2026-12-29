@@ -26,8 +26,14 @@ public sealed record JournalEntryResponse(
     string? Description,
     string Currency,
     DateTimeOffset PostedAt,
-    IReadOnlyList<LedgerLineResponse> Lines);
+    IReadOnlyList<LedgerLineResponse> Lines,
+    Guid? ReversalOfEntryId = null);
 
 public sealed record PostJournalEntryResult(
     JournalEntryResponse Entry,
     bool IsReplay);
+
+public sealed record ReverseJournalEntryCommand(
+    Guid EntryId,
+    string IdempotencyKey,
+    string? Reason);

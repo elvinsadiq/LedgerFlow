@@ -1,4 +1,5 @@
 using LedgerFlow.Core.Accounts;
+using LedgerFlow.Core.Checkpoints;
 using LedgerFlow.Core.Common;
 using LedgerFlow.Core.Entries;
 using LedgerFlow.Core.Reports;
@@ -44,14 +45,21 @@ public static class DependencyInjection
 
         services.AddScoped<IUnitOfWork, EfUnitOfWork>();
         services.AddScoped<IAccountCommandStore, EfAccountCommandStore>();
-        services.AddScoped<IJournalCommandStore, EfJournalCommandStore>();
+        services.AddScoped<EfJournalCommandStore>();
+        services.AddScoped<IJournalCommandStore>(sp => sp.GetRequiredService<EfJournalCommandStore>());
+        services.AddScoped<IJournalReversalStore>(sp => sp.GetRequiredService<EfJournalCommandStore>());
+        services.AddScoped<IAccountCheckpointStore, EfAccountCheckpointStore>();
         services.AddScoped<CreateAccountHandler>();
         services.AddScoped<PostJournalEntryHandler>();
+        services.AddScoped<ReverseJournalEntryHandler>();
+        services.AddScoped<CreateAccountCheckpointHandler>();
 
         services.AddSingleton<IAccountStatementQueries, DapperAccountStatementQueries>();
         services.AddSingleton<ILedgerReportQueries, DapperLedgerReportQueries>();
+        services.AddSingleton<IHistoricalBalanceQueries, DapperHistoricalBalanceQueries>();
         services.AddSingleton<GetAccountStatementHandler>();
         services.AddSingleton<LedgerReportService>();
+        services.AddSingleton<GetHistoricalBalanceHandler>();
 
         return services;
     }

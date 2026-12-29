@@ -5,13 +5,24 @@ using Npgsql;
 
 namespace LedgerFlow.Infrastructure.Persistence.EfCore;
 
-internal sealed class EfJournalCommandStore(LedgerDbContext dbContext) : IJournalCommandStore
+internal sealed class EfJournalCommandStore(LedgerDbContext dbContext) : IJournalCommandStore, IJournalReversalStore
 {
     public Task<JournalEntry?> FindByIdempotencyKeyAsync(string idempotencyKey, CancellationToken cancellationToken) =>
         dbContext.JournalEntries
             .AsNoTracking()
             .Include(x => x.Lines)
             .FirstOrDefaultAsync(x => x.IdempotencyKey == idempotencyKey, cancellationToken);
+
+    public Task<JournalEntry?> FindEntryByIdAsync(Guid entryId, CancellationToken cancellationToken) =>
+        dbContext.JournalEntries
+            .AsNoTracking()
+            .Include(x => x.Lines)
+            .FirstOrDefaultAsync(x => x.Id == entryId, cancellationToken);
+
+    public Task<bool> ExistsReversalOfAsync(Guid originalEntryId, CancellationToken cancellationToken) =>
+        dbContext.JournalEntries
+            .AsNoTracking()
+            .AnyAsync(x => x.ReversalOfEntryId == originalEntryId, cancellationToken);
 
     public async Task AddAsync(JournalEntry entry, CancellationToken cancellationToken)
     {

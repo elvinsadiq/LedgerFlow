@@ -15,6 +15,10 @@ internal static class EntryEndpoints
             .AddEndpointFilter<WriteConcurrencyEndpointFilter>()
             .WithName("PostJournalEntry");
 
+        group.MapPost("/{id:guid}/reverse", ReverseEntryAsync)
+            .AddEndpointFilter<WriteConcurrencyEndpointFilter>()
+            .WithName("ReverseJournalEntry");
+
         return routes;
     }
 
@@ -27,14 +31,7 @@ internal static class EntryEndpoints
     {
         if (string.IsNullOrWhiteSpace(idempotencyKey))
         {
-            return TypedResults.Problem(
-                detail: "The Idempotency-Key header is required for journal entry writes.",
-                statusCode: StatusCodes.Status400BadRequest,
-                title: "Validation error",
-                extensions: new Dictionary<string, object?>
-                {
-                    ["code"] = "missing_idempotency_key",
-                });
+            return MissingIdempotencyKey();
         }
 
         var lines = request.Lines?
@@ -63,6 +60,45 @@ internal static class EntryEndpoints
         return TypedResults.Created($"/api/v1/entries/{result.Value.Entry.Id}", result.Value.Entry);
     }
 
+    private static async Task<Results<Created<JournalEntryResponse>, Ok<JournalEntryResponse>, ProblemHttpResult>> ReverseEntryAsync(
+        Guid id,
+        [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey,
+        ReverseEntryRequest? request,
+        ReverseJournalEntryHandler handler,
+        HttpContext httpContext,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(idempotencyKey))
+        {
+            return MissingIdempotencyKey();
+        }
+
+        var command = new ReverseJournalEntryCommand(id, idempotencyKey, request?.Reason);
+        var result = await handler.HandleAsync(command, cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return result.Error.ToProblem();
+        }
+
+        if (result.Value.IsReplay)
+        {
+            httpContext.Response.Headers["Idempotent-Replayed"] = "true";
+            return TypedResults.Ok(result.Value.Entry);
+        }
+
+        return TypedResults.Created($"/api/v1/entries/{result.Value.Entry.Id}", result.Value.Entry);
+    }
+
+    private static ProblemHttpResult MissingIdempotencyKey() =>
+        TypedResults.Problem(
+            detail: "The Idempotency-Key header is required for journal entry writes.",
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Validation error",
+            extensions: new Dictionary<string, object?>
+            {
+                ["code"] = "missing_idempotency_key",
+            });
+
     internal sealed record PostLineRequest(
         Guid AccountId,
         EntryDirection Direction,
@@ -73,4 +109,6 @@ internal static class EntryEndpoints
         string? Description,
         string Currency,
         IReadOnlyList<PostLineRequest>? Lines);
+
+    internal sealed record ReverseEntryRequest(string? Reason);
 }

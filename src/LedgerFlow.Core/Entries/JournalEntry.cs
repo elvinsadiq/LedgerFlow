@@ -26,7 +26,8 @@ public sealed class JournalEntry
         string currency,
         DateTimeOffset postedAt,
         string payloadHash,
-        IEnumerable<LedgerLine> lines)
+        IEnumerable<LedgerLine> lines,
+        Guid? reversalOfEntryId = null)
     {
         Id = id;
         IdempotencyKey = idempotencyKey;
@@ -35,6 +36,7 @@ public sealed class JournalEntry
         Currency = currency;
         PostedAt = postedAt;
         PayloadHash = payloadHash;
+        ReversalOfEntryId = reversalOfEntryId;
         _lines.AddRange(lines);
     }
 
@@ -45,6 +47,7 @@ public sealed class JournalEntry
     public string Currency { get; private set; }
     public DateTimeOffset PostedAt { get; private set; }
     public string PayloadHash { get; private set; }
+    public Guid? ReversalOfEntryId { get; private set; }
     public IReadOnlyList<LedgerLine> Lines => _lines;
 
     public static Result<JournalEntry> Create(
@@ -192,6 +195,77 @@ public sealed class JournalEntry
             builtLines));
     }
 
+    public static Result<JournalEntry> CreateReversal(
+        JournalEntry original,
+        string idempotencyKey,
+        string? reason,
+        DateTimeOffset nowUtc)
+    {
+        if (original.ReversalOfEntryId is not null)
+        {
+            return Result<JournalEntry>.Failure(new DomainError(
+                "cannot_reverse_reversal",
+                $"Journal entry '{original.Id}' is already a reversal.",
+                ErrorKind.Conflict));
+        }
+
+        var trimmedKey = idempotencyKey?.Trim() ?? string.Empty;
+        if (trimmedKey.Length is < 1 or > 128)
+        {
+            return Result<JournalEntry>.Failure(new DomainError(
+                "invalid_idempotency_key",
+                "Idempotency-Key must be between 1 and 128 characters.",
+                ErrorKind.Validation));
+        }
+
+        var description = string.IsNullOrWhiteSpace(reason)
+            ? $"Reversal of {original.Reference}"
+            : reason.Trim();
+        if (description.Length > 500)
+        {
+            return Result<JournalEntry>.Failure(new DomainError(
+                "invalid_description",
+                "Description cannot exceed 500 characters.",
+                ErrorKind.Validation));
+        }
+
+        var reference = $"REV-{original.Reference}";
+        if (reference.Length > 128)
+        {
+            reference = reference[..128];
+        }
+
+        var entryId = Guid.CreateVersion7(nowUtc);
+        var builtLines = new List<LedgerLine>(original.Lines.Count);
+        foreach (var line in original.Lines)
+        {
+            var flipped = line.Direction == EntryDirection.Debit
+                ? EntryDirection.Credit
+                : EntryDirection.Debit;
+
+            builtLines.Add(new LedgerLine(
+                Guid.CreateVersion7(nowUtc),
+                entryId,
+                line.AccountId,
+                flipped,
+                line.AmountMinor,
+                nowUtc));
+        }
+
+        var payloadHash = ComputePayloadHash(original.Currency, reference, description, builtLines, original.Id);
+
+        return Result<JournalEntry>.Success(new JournalEntry(
+            entryId,
+            trimmedKey,
+            reference,
+            description,
+            original.Currency,
+            nowUtc,
+            payloadHash,
+            builtLines,
+            original.Id));
+    }
+
     public Result<bool> ApplyToAccounts(IReadOnlyDictionary<Guid, Account> lockedAccounts)
     {
         foreach (var line in _lines)
@@ -220,9 +294,15 @@ public sealed class JournalEntry
         string currency,
         string reference,
         string? description,
-        IReadOnlyList<LedgerLine> lines)
+        IReadOnlyList<LedgerLine> lines,
+        Guid? reversalOfEntryId = null)
     {
         var sb = new StringBuilder();
+        if (reversalOfEntryId is not null)
+        {
+            sb.Append(reversalOfEntryId.Value.ToString("N")).Append('|');
+        }
+
         sb.Append(currency).Append('|')
           .Append(reference).Append('|')
           .Append(description ?? string.Empty);

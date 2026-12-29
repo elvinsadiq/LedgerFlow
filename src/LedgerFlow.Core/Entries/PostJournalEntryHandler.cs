@@ -76,7 +76,7 @@ public sealed class PostJournalEntryHandler(
         return Result<PostJournalEntryResult>.Success(new PostJournalEntryResult(MapResponse(existing), IsReplay: true));
     }
 
-    private static JournalEntryResponse MapResponse(JournalEntry entry) =>
+    internal static JournalEntryResponse MapResponse(JournalEntry entry) =>
         new(
             entry.Id,
             entry.IdempotencyKey,
@@ -89,5 +89,6 @@ public sealed class PostJournalEntryHandler(
                 line.AccountId,
                 line.Direction,
                 line.AmountMinor,
-                line.BalanceAfterMinor)).ToArray());
+                line.BalanceAfterMinor)).ToArray(),
+            entry.ReversalOfEntryId);
 }

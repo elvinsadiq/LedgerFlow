@@ -53,6 +53,19 @@ internal sealed class JournalEntryConfiguration : IEntityTypeConfiguration<Journ
         builder.HasIndex(x => x.PostedAt)
             .HasDatabaseName("ix_journal_entries_posted_at");
 
+        builder.Property(x => x.ReversalOfEntryId)
+            .HasColumnName("reversal_of_entry_id");
+
+        builder.HasOne<JournalEntry>()
+            .WithMany()
+            .HasForeignKey(x => x.ReversalOfEntryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasIndex(x => x.ReversalOfEntryId)
+            .IsUnique()
+            .HasFilter("reversal_of_entry_id IS NOT NULL")
+            .HasDatabaseName("ix_journal_entries_reversal_of_entry_id");
+
         builder.HasMany(x => x.Lines)
             .WithOne()
             .HasForeignKey(x => x.JournalEntryId)

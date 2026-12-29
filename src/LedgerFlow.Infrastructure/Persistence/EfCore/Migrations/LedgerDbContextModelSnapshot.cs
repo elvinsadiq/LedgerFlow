@@ -85,6 +85,41 @@ namespace LedgerFlow.Infrastructure.Persistence.EfCore.Migrations
                     b.ToTable("accounts", (string)null);
                 });
 
+            modelBuilder.Entity("LedgerFlow.Core.Checkpoints.AccountCheckpoint", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("AsOfPostedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("as_of_posted_at");
+
+                    b.Property<long>("BalanceMinor")
+                        .HasColumnType("bigint")
+                        .HasColumnName("balance_minor");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("LastLineId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("last_line_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "AsOfPostedAt", "LastLineId")
+                        .IsDescending(false, true, true)
+                        .HasDatabaseName("ix_account_checkpoints_account_asof_line");
+
+                    b.ToTable("account_checkpoints", (string)null);
+                });
+
             modelBuilder.Entity("LedgerFlow.Core.Entries.JournalEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -125,6 +160,10 @@ namespace LedgerFlow.Infrastructure.Persistence.EfCore.Migrations
                         .HasColumnType("character varying(128)")
                         .HasColumnName("reference");
 
+                    b.Property<Guid?>("ReversalOfEntryId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reversal_of_entry_id");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IdempotencyKey")
@@ -133,6 +172,11 @@ namespace LedgerFlow.Infrastructure.Persistence.EfCore.Migrations
 
                     b.HasIndex("PostedAt")
                         .HasDatabaseName("ix_journal_entries_posted_at");
+
+                    b.HasIndex("ReversalOfEntryId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_journal_entries_reversal_of_entry_id")
+                        .HasFilter("reversal_of_entry_id IS NOT NULL");
 
                     b.ToTable("journal_entries", (string)null);
                 });
@@ -181,6 +225,23 @@ namespace LedgerFlow.Infrastructure.Persistence.EfCore.Migrations
                         {
                             t.HasCheckConstraint("ck_ledger_lines_amount_positive", "amount_minor > 0");
                         });
+                });
+
+            modelBuilder.Entity("LedgerFlow.Core.Checkpoints.AccountCheckpoint", b =>
+                {
+                    b.HasOne("LedgerFlow.Core.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LedgerFlow.Core.Entries.JournalEntry", b =>
+                {
+                    b.HasOne("LedgerFlow.Core.Entries.JournalEntry", null)
+                        .WithMany()
+                        .HasForeignKey("ReversalOfEntryId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("LedgerFlow.Core.Entries.LedgerLine", b =>

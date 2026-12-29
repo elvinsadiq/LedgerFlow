@@ -41,6 +41,7 @@ app.MapHealthEndpoints();
 app.MapAccountEndpoints();
 app.MapEntryEndpoints();
 app.MapStatementEndpoints();
+app.MapCheckpointEndpoints();
 app.MapReportEndpoints();
 
 await app.RunAsync();
